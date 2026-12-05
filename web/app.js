@@ -3,12 +3,13 @@ let readonly = false;
 const view = document.getElementById("view");
 const tip = document.getElementById("tip");
 const NS = "http://www.w3.org/2000/svg";
-const OUTCOME = { o: "Stayed on", e: "Battery empty", t: "Switched off with charge left" };
+const OUTCOME = { o: "Stayed on", e: "Went off: battery empty", t: "Went off: too much running" };
 const CODE = { on: "o", empty: "e", tripped: "t" };
 const FAULT = { E01: "Overload", E02: "Over-temperature", E03: "Low-battery shutdown", E04: "Cell imbalance", E05: "Mains out of range", E06: "Sensor fault" };
 const ACTIONS = [["contacted", "Contacted"], ["visit_scheduled", "Visit scheduled"], ["diagnosis_fault_found", "Diagnosis: fault found"],
   ["diagnosis_no_fault", "Diagnosis: no fault"], ["approve_hardware", "Technician approves new hardware"], ["repair_recommended", "Repair recommended"],
   ["replacement_considered", "Replacement considered"], ["resolved", "Resolved"], ["disagree", "I disagree with this alert"], ["escalate_p1", "Escalate to P1 (safety)"]];
+const LEVEL = { P1: "Urgent: safety", P2: "Call first", P3: "Call next", P4: "When free" };
 const MONTHS = "May Jun Jul Aug Sep Oct Nov Dec Jan Feb Mar Apr".split(" ");
 const missing = (x) => x === null || x === undefined;
 const rs = (x) => missing(x) ? "not calculated" : "Rs " + Math.round(x).toLocaleString("en-IN");
@@ -123,7 +124,7 @@ async function callPage(wanted, stale) {
       el("button", { "aria-pressed": String(c.device_id === current), onclick: () => { current = c.device_id; drawList(); drawDetail(); } },
         el("span", { class: "lamp " + (c.priority.startsWith("P1") || c.priority.startsWith("P2") ? "now" : c.priority.startsWith("P3") ? "week" : "") }),
         el("span", {}, el("b", {}, `${c.device_id}, ${c.area}`), el("br"), c.problem),
-        el("span", { class: "tag" }, c.priority.split(" ")[0], el("br"), c.case.state)))) : el("li", { class: "panel muted" }, "No alerts match."));
+        el("span", { class: "tag" }, LEVEL[c.priority.split(" ")[0]], el("br"), c.case.state === "screening alert" ? "not called yet" : c.case.state)))) : el("li", { class: "panel muted" }, "No alerts match."));
   }
 
   async function drawDetail() {
@@ -144,8 +145,9 @@ async function callPage(wanted, stale) {
       },
     }, name));
 
-    const about = () => `${id}, ${u.area}. ${u.model}, ${u.battery}. ${call.priority}. Last reading ${u.last_seen}. ` +
-      `${u.coverage_pct}% of expected readings${call.confidence === "lower" ? " (lower confidence)" : ""}.`;
+    const about = () => `${LEVEL[call.priority.split(" ")[0]]}. Unit ${id}, ${u.area}. ${u.model}.`;
+    const tech = `${u.battery}. ${call.priority}. Last reading ${u.last_seen}. ${u.coverage_pct}% of expected readings` +
+      `${call.confidence === "lower" ? " (lower confidence)" : ""}.`;
     const header = el("p", { class: "muted" }, about());
     const author = el("input", { type: "text", maxlength: 80, value: localStorage.getItem("author") || "" });
     const action = el("select", {}, ACTIONS.map(([v, t]) => el("option", { value: v }, t)));
@@ -175,52 +177,55 @@ async function callPage(wanted, stale) {
       el("h1", {}, call.problem),
       header,
       u.battery_change_on ? el("p", { class: "note" }, `Readings from ${day(u.battery_change_on)} are consistent with a battery change. No service record confirms it.`) : null,
-      el("h2", {}, "Say this"),
+      el("p", { class: "why" }, "This is a warning worth a call, not a proven fault."),
+      el("h2", {}, "1. Say this"),
       el("div", { class: "row" }, langs, el("button", { onclick: async () => {
         try { await navigator.clipboard.writeText(message.textContent); copied.textContent = "Message copied"; }
         catch { copied.textContent = "Copy blocked: select the text instead"; }
       } }, "Copy message"), copied),
       message, draftNote,
-      el("h2", {}, "Ask on the call"), el("p", {}, call.questions),
-      el("h2", {}, "Next step"),
-      el("p", {}, `${call.action}. Visit price: ${missing(call.cost_inr) ? "not in the catalogue" : rs(call.cost_inr) + " (settings audit)"}.`),
-      el("h2", {}, `Why this alert (screening window ${span})`),
+      el("h2", {}, "2. Ask"), el("p", {}, call.questions),
+      el("h2", {}, "3. Then"),
+      el("p", {}, `${call.action}. Visit price: ${missing(call.cost_inr) ? "ask the service team" : rs(call.cost_inr) + " (settings visit)"}.`),
+      el("a", { class: "btnlink", href: `#sell/${id}` }, "Open the buying advice for this customer"),
+      el("details", { class: "calc" }, el("summary", {}, "See the evidence"), el("p", { class: "small muted" }, tech),
+      el("h3", {}, `Why the warning (readings ${span})`),
       bullets(call.evidence.split(" | ")),
       u.fault_windows.length ? [el("p", { class: "small muted" }, "Fault codes the unit reported over the data year, as observed segments:"),
         bullets(u.fault_windows.map((f) => `${FAULT[f.code]}: ${f.segments} segments (${f.continuity_unknown} with continuity unknown), ${f.first} to ${f.last}` +
           (f.at_last_reading ? ", present at the last reading" : "")))] : el("p", { class: "small muted" }, "This model reported no fault segments. Some models never report faults."),
       u.cuts.length ? [strip(u.cuts, u.cuts.map((c) => CODE[c.kind]), "Their recorded year."), legend()] : null,
       line(u.days, "cell_imbalance_mv", "Gap between best and worst cell", "mV"),
-      line(u.days, "battery_soh_pct", "Battery-reported health", "%"),
-      el("h2", {}, "Case"), stateLine, past,
+      line(u.days, "battery_soh_pct", "Battery-reported health", "%")),
+      el("h2", {}, "After the call"), stateLine, past,
       el("label", {}, "Your name", author), el("label", {}, "What happened", action), el("label", {}, "Note (needed for diagnosis, approval, disagreement, P1)", note),
       el("div", { class: "row", style: "margin-top:8px" }, save, status),
       readonly ? el("p", { class: "note" }, "Online demo: saving is switched off. On a local copy, staff entries are stored with name and time.") : null);
   }
 
   const filters = ["All", "P1", "P2", "P3", "P4"].map((f) => el("button", {
-    "aria-pressed": String(f === filter), onclick: () => show(f),
-  }, f));
+    "aria-pressed": String(f === filter), onclick: () => show(f), "data-f": f,
+  }, f === "All" ? "All" : LEVEL[f].replace("Urgent: safety", "Urgent")));
   function show(f) {
     filter = f;
-    filters.forEach((b) => b.setAttribute("aria-pressed", String(b.textContent === f)));
+    filters.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.f === f)));
     drawList();
   }
   function drawTop() {
     const level = (p) => calls.filter((c) => c.priority.startsWith(p)).length;
     put(top, kpis(
       kpi(String(calls.length), "Units to check", "Warnings, not proven faults. Press to see all.", null, () => show("All")),
-      kpi(String(level("P2")), "High priority", "Backup ran out or switched off often. Call first.", "bad", () => show("P2")),
-      kpi(String(level("P3")), "Medium priority", "Overload, setting or battery signs. Call next.", "warn", () => show("P3")),
-      kpi(String(level("P1")), "Safety escalations", "Set only by a named person.", level("P1") ? "bad" : null, () => show("P1")),
+      kpi(String(level("P2")), "Call first", "Backup ran out or switched off often. Call first.", "bad", () => show("P2")),
+      kpi(String(level("P3")), "Call next", "Overload, setting or battery signs. Call next.", "warn", () => show("P3")),
+      kpi(String(level("P1")), "Urgent: safety", "Set only by a named person.", level("P1") ? "bad" : null, () => show("P1")),
       kpi(cases.investigated ? `${cases.confirmed} of ${cases.investigated}` : "0", "Faults confirmed",
         cases.investigated ? "Of the units looked into." : "No unit looked into yet.", "good")));
   }
-  const search = el("input", { type: "text", placeholder: "Search unit, area or problem", "aria-label": "Search alerts",
+  const search = el("input", { type: "text", placeholder: "Search by unit, area or problem", "aria-label": "Search alerts",
     oninput: (ev) => { query = ev.target.value.toLowerCase(); drawList(); } });
   put(view, top, el("div", { class: "split" },
-    el("section", {}, el("h1", {}, `${calls.length} screening alerts`),
-      el("p", { class: "muted small" }, `From readings up to 30 April 2026. P1 is set only by a person.`),
+    el("section", {}, el("h1", {}, "Customers to call"),
+      el("p", { class: "muted small" }, "Based on readings up to 30 April 2026. Pick a customer to see what to say."),
       el("div", { class: "row" }, filters), el("div", { style: "margin-top:8px" }, search), list,
       el("p", { class: "small muted", style: "margin-top:8px" }, "Real calling needs a CRM: the data has no names or phone numbers.")),
     detail));
@@ -293,137 +298,317 @@ async function wherePage(_, stale) {
   draw();
 }
 
-// ---------- buying advice ----------
-async function sellPage(_, stale) {
+// ---------- buying advice: written for a customer executive, not an engineer ----------
+const STATUS = {
+  "Meets requirements": ["Ready to offer", "good"],
+  "Installer must confirm": ["Installer checks first", "warn"],
+  "Not suitable": ["Not right for them", "bad"],
+  "Deferred until diagnosis": ["After a technician visit", "warn"],
+};
+const CHECK = {   // [when it passes, when it fails, when we do not know]
+  "Past cuts": ["Gets them through enough power cuts", "Runs out in too many power cuts", "Not sure about power cuts"],
+  "Output": ["Can run all their appliances at once", "Cannot run all their appliances at once", "Installer checks the load"],
+  "Budget": ["Within their budget", "Over their budget", "Price not in our list"],
+  "Charging profile": ["Already installed and working", "Charger settings do not suit it", "Installer checks the charger settings"],
+  "Chemistry": ["Battery type suits the inverter", "Battery type not proven for this inverter", "Installer checks the battery type"],
+  "Voltage": ["Battery and inverter match", "Battery and inverter do not match", "Installer checks they match"],
+  "Reserve setting": ["Inverter has this setting", "Inverter lacks this setting", "Installer checks the inverter has this setting"],
+  "Cause": ["Cause confirmed", "Different cause", "Installer confirms the cause at the home"],
+  "Backup hours": ["Lasts the hours they asked for", "Will not last the hours they asked for", "May fall short of the hours they asked for"],
+  "Motor start-up": ["Can start their motors (pump, fridge, AC)", "Cannot start their motors", "Installer checks it can start their motors (pump, fridge, AC)"],
+  "Roof": ["Roof is suitable", "Roof is not suitable", "Installer checks the roof"],
+  "Grid connection approval": ["Power company approved", "Power company refused", "Needs power company approval"],
+  "Panel limit": ["Their panels fit this inverter", "Too many panels for this inverter", "Installer checks the panels"],
+  "Panel voltage range": ["Panel wiring fits", "Panel wiring does not fit", "Installer checks the panel wiring"],
+  "Bank layout": ["Batteries connect correctly", "Batteries cannot connect this way", "Installer checks how batteries connect"],
+  "Parallel batteries": ["Two batteries can be joined", "Two batteries cannot be joined", "Installer checks two batteries can be joined"],
+  "Works beside present UPS": ["Works with their current inverter", "Clashes with their current inverter", "Installer checks it works with their current inverter"],
+};
+const EXAMPLES = [
+  ["SV-0054", "Backup runs out in power cuts", "Whitefield. Solar home whose battery is often low when the power goes."],
+  ["SV-0025", "Inverter keeps switching off", "Whitefield. Too many appliances on backup at once."],
+  ["SV-0009", "Happy customer asks about solar", "Whitefield. Backup already works well."],
+  ["SV-0021", "Solar panels barely used", "Electronic City. A setting sends them to the grid."],
+  ["walkin", "New customer walks in", "No Suryavolt equipment yet. Wants backup for the basics."],
+];
+const TARIFFS = { "LT-1": "Home (LT-1)", "LT-2": "Hospital or institution (LT-2)", "LT-3(a)": "Shop or office (LT-3a)" };
+
+function plainName(o) {
+  const n = o.Option;
+  if (o.kind === "keep") return "Keep what they have";
+  if (o.kind === "wiring") return "Move heavy appliances off backup";
+  if (o.kind === "setting") return n.includes("no reserve") ? "Change a setting: use solar first"
+    : n.includes("solar first") ? "Change a setting: use solar first, keep half the battery for power cuts"
+    : "Change a setting: keep half the battery for power cuts";
+  if (o.kind === "battery") return n.includes("2 x LFP") || n.startsWith("Bigger") ? "Bigger battery" : "New battery";
+  if (o.kind === "system") return n.includes("keeps your panels") ? "Bigger solar inverter and battery" : "New inverter and battery";
+  if (o.kind === "solar") return n.includes("grid-tie") ? "Add rooftop solar (cuts the bill, no backup)" : "Solar with battery backup";
+  return n;
+}
+const productLine = (o) => ["battery", "system", "solar"].includes(o.kind)
+  ? o.Option.replace(/Suryavolt /g, "").replace("New battery only: ", "").replace("New battery: ", "").replace("Bigger battery: ", "") : null;
+const plainFact = (t) => t.replace("99th percentile load", "peak load").replace("Typical load in a cut", "Usual load in a power cut")
+  .replace("power cuts recorded for", "power cuts last year for unit").replace("Last reading from this unit", "Last reading");
+const inTen = (x) => missing(x) ? "?" : `${Math.floor(x * 10 + 1e-9)} in 10`;
+const monthly = (s) => missing(s) ? ["Not known yet", "Add the tariff from their bill."] : s > 0 ? [`Saves ${rs(s)}`, "Off the power bill (energy charge only)."]
+  : s < 0 ? [`Costs ${rs(-s)} more`, "Some solar saving is given up."] : ["No change", "It does not change the bill."];
+function moneyBack(o) {
+  const m = o["Payback (months)"], pay = o["Pay today (Rs)"], s = o["Saves per month (Rs)"];
+  if (m) return [`${m} months`, m > 60 ? "Too slow: more than 5 years." : "Time to earn the price back."];
+  if (pay === 0) return ["Nothing to pay", "No money is spent."];
+  if (missing(pay)) return ["Price not in list", "Get a quote from the installer."];
+  if (missing(s)) return ["Not known yet", "Add the tariff from their bill."];
+  return ["Does not pay back", "This buys backup, not savings."];
+}
+const checkLine = (c) => {
+  const words = CHECK[c.check];
+  const i = c.state === "pass" ? 0 : c.state === "fail" ? 1 : 2;
+  return el("li", { class: `ck ${c.state}` }, el("span", { class: "ic", "aria-hidden": "true" }, c.state === "pass" ? "✓" : c.state === "fail" ? "✗" : "!"),
+    el("span", { class: "sr" }, ["Yes: ", "No: ", "To check: "][i]), words ? words[i] : `${c.check}: ${c.detail}`);
+};
+
+async function sellPage(arg, stale) {
   const opt = await api("/api/options");
   if (stale()) return;
-  const field = (label, input) => el("label", {}, label, input);
-  const number = (value, step) => el("input", { type: "number", min: 0, step, value });
-  const check = (label, on) => { const i = el("input", { type: "checkbox", checked: on }); return [i, el("label", { class: "check" }, i, label)]; };
+  const S = { mode: "existing", device: "SV-0054", area: opt.areas[0], step: 1 };
+  const field = (label, input, help) => el("label", {}, label, input, help ? el("span", { class: "help" }, help) : null);
+  const number = (value, step) => el("input", { type: "number", min: 0, step, value, inputmode: "decimal" });
+  const tick = (label, on) => { const i = el("input", { type: "checkbox", checked: on }); return [i, el("label", { class: "check" }, i, label)]; };
   const choose = (pairs) => el("select", {}, pairs.map(([v, t]) => el("option", { value: v }, t)));
 
-  const who = choose([["existing", "Existing customer"], ["walkin", "New walk-in"]]);
-  const device = choose(opt.customers.map((c) => [c.device_id, `${c.device_id}, ${c.area}${c.demo ? " (example)" : ""}`]));
+  // inputs
+  const device = choose(opt.customers.map((c) => [c.device_id, `${c.device_id}, ${c.area}`]));
   const area = choose(opt.areas.map((a) => [a, a]));
-  const discom = choose([["", "Not known"], ...opt.discoms.map((d) => [d, d])]);
-  const code = choose([["", "Not known"], ...opt.tariff_codes.map((t) => [t.code, `${t.code}: ${t.who}`])]);
+  const discom = choose([["", "Don't know"], ...opt.discoms.map((d) => [d, d])]);
+  const code = choose([["", "Don't know"], ...opt.tariff_codes.map((t) => [t.code, TARIFFS[t.code] || t.code])]);
   const bill = number(2000, 100), units = number("", 10), budget = number(60000, 1000), roof = number(0, 5), hours = number(0, 0.5), extra = number(0, 50);
-  const [gj, gjRow] = check("Gets free power under Gruha Jyothi", false);
-  const [need, needRow] = check("Backup during power cuts is a must", true);
-  const [solar, solarRow] = check("Already has solar panels", false);
+  const [gj, gjRow] = tick("Gets free electricity (Gruha Jyothi)", false);
+  const [need, needRow] = tick("Must have backup when the power goes", true);
+  const [solar, solarRow] = tick("Already has solar panels", false);
   const picks = Object.entries(opt.appliances).map(([name, info]) => {
-    const [i, row] = check(`${name}, about ${info.watts} W${info.motor ? ", motor" : ""}`, ["Wi-Fi router", "LED lights (6)", "Ceiling fans (3)"].includes(name));
+    const [i, row] = tick(name, ["Wi-Fi router", "LED lights (6)", "Ceiling fans (3)"].includes(name));
+    row.classList.add("chip");
+    row.append(el("small", {}, `${info.watts} W`));
     i.value = name;
     return [i, row];
   });
-  const existingBox = el("div", {}, field("Their unit", device));
-  const walkinBox = el("div", {}, field("Area", area), el("p", { style: "margin-top:12px" }, "Must never switch off"),
-    picks.map(([, row]) => row), field("Anything else, in watts", extra), solarRow);
-  const result = el("section", { class: "panel" });
-  const go = el("button", { class: "primary", type: "submit", style: "margin-top:16px;width:100%" }, "Show the options");
 
-  function fillDemo() {
-    const d = opt.customers.find((x) => x.device_id === device.value)?.demo;
-    bill.value = d?.bill ?? 2000; budget.value = d?.budget ?? 60000; roof.value = d?.roof_m2 ?? 0;
-    discom.value = d?.discom ?? ""; code.value = d?.tariff_code ?? "";
-    resetChoices();
+  // layout
+  const examples = el("div", { class: "examples" });
+  const stepper = el("ol", { class: "stepper" });
+  const main = el("section", { class: "panel advisor-main" });
+  const aside = el("aside", { class: "answer-card", "aria-live": "polite" });
+  let data = null, chosen = null, error = null;
+
+  function drawExamples() {
+    const active = S.mode === "walkin" ? "walkin" : S.device;
+    put(examples, EXAMPLES.map(([id, title, text]) => el("button", { type: "button", class: "example", "aria-pressed": String(id === active),
+      onclick: () => { load(id); } }, el("b", {}, title), el("span", {}, text), id !== "walkin" ? el("small", {}, `Unit ${id}`) : null)));
   }
-  function resetChoices() {   // nothing one customer chose carries to the next
-    units.value = ""; hours.value = 0; extra.value = 0; gj.checked = false; need.checked = true; solar.checked = false;
-  }
-  function switchMode() {
-    existingBox.hidden = who.value !== "existing";
-    walkinBox.hidden = who.value !== "walkin";
-    if (who.value === "walkin") {   // a new person: nothing carries over from the example customer
-      bill.value = 2000; budget.value = 60000; roof.value = 20; discom.value = ""; code.value = "";
-      resetChoices();
+  function load(id) {
+    if (id === "walkin") {
+      S.mode = "walkin"; bill.value = 2000; budget.value = 60000; roof.value = 20; discom.value = ""; code.value = "";
+    } else {
+      S.mode = "existing"; S.device = id; device.value = id;
+      const d = opt.customers.find((x) => x.device_id === id)?.demo;
+      bill.value = d?.bill ?? 2000; budget.value = d?.budget ?? 60000; roof.value = d?.roof_m2 ?? 0;
+      discom.value = d?.discom ?? ""; code.value = d?.tariff_code ?? "";
     }
-    else fillDemo();
+    units.value = ""; hours.value = 0; extra.value = 0; gj.checked = false; need.checked = true; solar.checked = false;
+    drawExamples(); drawStep(); ask();
+  }
+  const STEPS = ["The customer", "What they need", "Our advice"];
+  function go(n) { S.step = n; drawStep(); main.scrollIntoView?.({ block: "start", behavior: "smooth" }); }
+  function drawStepper() {
+    put(stepper, STEPS.map((t, i) => el("li", {}, el("button", { type: "button", "aria-current": S.step === i + 1 ? "step" : null,
+      class: S.step > i + 1 ? "done" : null, onclick: () => go(i + 1) }, el("span", { class: "num" }, S.step > i + 1 ? "✓" : String(i + 1)), t))));
+  }
+  const nav = (back, next, nextLabel) => el("div", { class: "stepnav noprint" },
+    back ? el("button", { type: "button", onclick: () => go(back) }, "Back") : el("span"),
+    el("span", { class: "muted small" }, `Step ${S.step} of 3`),
+    next ? el("button", { type: "button", class: "primary", onclick: () => go(next) }, nextLabel) : el("span"));
+
+  function drawStep() {
+    drawStepper();
+    if (S.step === 1) {
+      const toggle = el("div", { class: "seg", role: "group", "aria-label": "Customer type" },
+        el("button", { type: "button", "aria-pressed": String(S.mode === "existing"), onclick: () => { S.mode = "existing"; drawExamples(); drawStep(); ask(); } }, "Existing Suryavolt customer"),
+        el("button", { type: "button", "aria-pressed": String(S.mode === "walkin"), onclick: () => load("walkin") }, "New walk-in customer"));
+      const known = data && !error ? data.basis["Observed"] : [];
+      put(main, el("h2", { class: "q" }, "Who is the customer?"),
+        el("p", { class: "muted" }, "For an existing customer we already know how their system behaved last year. For a new customer we start from their area and appliances."),
+        toggle,
+        S.mode === "existing" ? [field("Their unit", device, "The number on their Suryavolt unit or in our records."),
+          known.length ? el("div", { class: "facts" }, el("b", {}, "What we know from their unit"), bullets(known.map(plainFact))) : null]
+          : [field("Area they live in", area, "We use that area's power cuts from last year."),
+            el("p", { class: "lab" }, "What must stay on when the power goes?"), el("div", { class: "chips" }, picks.map(([, r]) => r)),
+            field("Anything else, in watts", extra, "Optional. Ask the customer or check the appliance label."), solarRow],
+        nav(null, 2, "Next: what they need"));
+    } else if (S.step === 2) {
+      put(main, el("h2", { class: "q" }, "What do they need?"),
+        el("p", { class: "muted" }, "Ask for their latest electricity bill. Leave anything you don't know as it is."),
+        el("div", { class: "two" },
+          field("Monthly electricity bill (Rs)", bill),
+          field("Units used a month", units, "Optional: the 'units' figure on the bill."),
+          field("Power company", discom, "Printed on the bill."),
+          field("Tariff on the bill", code, "Needed to work out savings."),
+          field("Budget today (Rs)", budget, "What they are willing to spend now."),
+          field("Free roof space (square metres)", roof, "Shade-free. 0 if no roof."),
+          field("Hours of backup they want", hours, "0 if they have no target.")),
+        gjRow, needRow,
+        nav(1, 3, "See our advice"));
+    } else {
+      drawAdvice();
+    }
+    drawAside();
   }
 
-  let ticket = 0;
-  async function ask(ev) {
-    ev?.preventDefault();
+  function drawAdvice() {
+    if (error) return put(main, el("p", { class: "error", role: "alert" }, error), nav(2, null));
+    if (!data) return put(main, el("p", { class: "muted" }, "Working it out"));
+    const opts = data.options;
+    const pick = data.verdict === null ? null : opts[data.verdict];
+    const keep = opts[0];
+    chosen = chosen ?? data.verdict ?? 0;
+    const works = opts.map((o, i) => [o, i]).filter(([o, i]) => i !== data.verdict && i !== 0 && o.Status !== "Not suitable");
+    const rest = opts.map((o, i) => [o, i]).filter(([o, i]) => i !== data.verdict && i !== 0 && o.Status === "Not suitable");
+    const order = [...(pick ? [[pick, data.verdict]] : []), ...(data.verdict === 0 ? [] : [[keep, 0]]), ...works.slice(0, 2)];
+    const more = [...works.slice(2), ...rest];
+
+    let headline, why, script;
+    if (!pick) {
+      headline = "We can't recommend a purchase yet";
+      why = data.reason.replace("No suitable product or step can be recommended from what we know. ", "")
+        .replace(/Nearest option, (.*?), fails on: /, (_, n) => `The closest fit, ${n.replace(/Suryavolt /g, "")}, does not work because: `)
+        .replace(/Budget: (Rs [\d,]+) of (Rs [\d,]+)/, "it costs $1 and the budget is $2").replace("Past cuts: covers", "it covers only").replace(", need 90%", " of power cuts (we want 9 in 10)");
+      script = "I'd like a technician to look at your home first, so we suggest the right thing and not just the biggest thing.";
+    } else {
+      const now = inTen(keep["Cuts fully covered"]), after = inTen(pick["Cuts fully covered"]);
+      headline = plainName(pick);
+      const s = pick["Saves per month (Rs)"];
+      if (pick.kind === "keep" && !data.stayed && !keep.Outcomes.length) why = "Backup is optional for them, and nothing here earns its money back in 5 years.";
+      else if (pick.kind === "keep") why = `What they have already gets them through ${now} power cuts. Nothing new is needed.`;
+      else if (pick.kind === "wiring") why = `The inverter switches off because too much runs at once. Moving heavy appliances off backup fixes it without buying anything. Power cuts covered: ${now} today, ${after} after.`;
+      else if (pick.kind === "setting") why = `A ${rs(pick["Pay today (Rs)"])} visit, no new equipment. Power cuts covered: ${now} today, ${after} after.` + (s > 0 ? ` Also saves about ${rs(s)} a month.` : "");
+      else if (pick.kind === "solar") why = `Saves about ${rs(s)} a month and pays back in ${pick["Payback (months)"]} months.`;
+      else why = `Power cuts covered: ${now} today, ${after} with this.`;
+      script = pick.kind === "keep" && keep.Outcomes.length
+        ? `Last year your backup kept the power on in ${now} power cuts. You don't need to buy anything new right now.`
+        : `Based on your power cuts last year, this would keep your power on in ${after} cuts. It costs ${missing(pick["Pay today (Rs)"]) ? "an amount the installer will quote" : rs(pick["Pay today (Rs)"])} today.`;
+    }
+    const [statusText, tone] = pick ? STATUS[pick.Status] : ["Book a site visit", "warn"];
+
+    const card = ([o, i]) => {
+      const [label, t] = STATUS[o.Status] || [o.Status, null];
+      const [m1, m2] = monthly(o["Saves per month (Rs)"]);
+      const [b1, b2] = moneyBack(o);
+      const isPick = i === data.verdict;
+      const relevant = [...o.checks].sort((a, b) => ({ fail: 0, unknown: 1, pass: 2 }[a.state] - { fail: 0, unknown: 1, pass: 2 }[b.state]));
+      const calc = el("details", { class: "calc" }, el("summary", {}, "Show the calculation"),
+        el("dl", {},
+          el("dt", {}, "Product"), el("dd", {}, o.Option),
+          el("dt", {}, "Backup when fully charged"), el("dd", {}, `${o["Backup hours"]} hours at their usual load`),
+          el("dt", {}, "Power cuts covered"), el("dd", {}, `${pct(o["Cuts fully covered"])} of last year's ${data.cuts.length} cuts, if they happened again`),
+          el("dt", {}, "Cost over 5 years"), el("dd", {}, five(o["5-year net cost (Rs)"]) + " (price plus replacement batteries, minus savings)"),
+          el("dt", {}, "Battery life"), el("dd", {}, o["Battery life"] === "-" ? "not applicable" : o["Battery life"]),
+          o.Note ? [el("dt", {}, "Note"), el("dd", {}, o.Note)] : null),
+        data.cuts.length && o.Outcomes ? [strip(data.cuts, o.Outcomes, "If last year happened again:"), legend()] : null);
+      return el("article", { class: "opt" + (isPick ? " pick" : "") + (i === chosen ? " sel" : "") },
+        el("div", { class: "pills" }, isPick ? el("span", { class: "pill good" }, "Our pick") : null, el("span", { class: `pill ${t || ""}` }, label)),
+        el("h3", {}, plainName(o)), productLine(o) ? el("p", { class: "prod" }, productLine(o)) : null,
+        el("div", { class: "mini" },
+          el("div", {}, el("span", {}, "Pay now"), el("b", {}, price(o["Pay today (Rs)"])), el("small", {}, o.kind === "keep" ? "Nothing new" : "Before any subsidy")),
+          el("div", {}, el("span", {}, "Power cuts covered"), el("b", {}, inTen(o["Cuts fully covered"])), el("small", {}, "If last year happened again")),
+          el("div", {}, el("span", {}, "Each month"), el("b", {}, m1), el("small", {}, m2)),
+          el("div", {}, el("span", {}, "Money back"), el("b", {}, b1), el("small", {}, b2))),
+        el("ul", { class: "checks" }, relevant.slice(0, 5).map(checkLine)),
+        calc);
+    };
+    const moreBox = more.length ? el("details", { class: "more" }, el("summary", {}, `${more.length} more option${more.length > 1 ? "s" : ""} we looked at`),
+      el("div", { class: "opts" }, more.map(card))) : null;
+
+    put(main,
+      el("div", { class: "verdict " + tone },
+        el("p", { class: "eyebrowless" }, pick ? "Our advice" : "Our advice: not yet"),
+        el("h2", {}, headline), pick && productLine(pick) ? el("p", { class: "prod" }, productLine(pick)) : null,
+        el("p", { class: "why" }, why),
+        el("p", {}, el("span", { class: `pill ${tone}` }, statusText),
+          pick && pick.Status === "Installer must confirm" ? " An installer confirms a few details before you quote." : ""),
+        el("div", { class: "script" }, el("b", {}, "You can say: "), `"${script}"`)),
+      data.deferred ? el("p", { class: "note noprint" }, "This customer has an open service warning. New equipment waits until a technician has visited. ",
+        el("a", { href: `#call/${S.device}` }, "Open their service case")) : null,
+      data.stayed !== null && data.stayed !== undefined ? el("p", { class: "small muted" },
+        `Their real record last year: the power stayed on in ${pct(data.stayed)} of ${data.cuts.length} power cuts.`) : null,
+      el("h2", {}, "Their options"),
+      el("div", { class: "opts" }, order.map(card)),
+      moreBox,
+      data.changes.length ? [el("h2", {}, "What would change our advice"), bullets(data.changes.map((c) => `If ${c.if}: ${c.then === "No recommendation: book a site visit" ? "book a site visit" : plainOption(c.then)}.`))] : null,
+      el("h2", {}, "Before you quote"),
+      bullets(data.basis["A person must verify"].map((t) => t.replace(" on site", ": check at the home"))),
+      el("details", { class: "calc" }, el("summary", {}, "What this advice is based on"),
+        Object.entries(data.basis).map(([name, items]) => [el("h3", {}, name), bullets(items)])),
+      el("p", { class: "small muted" }, "Estimates from last year's records. Prices from our catalogue, without installation extras. Not a quotation."),
+      el("div", { class: "stepnav noprint" }, el("button", { type: "button", onclick: () => go(2) }, "Back"),
+        el("button", { type: "button", onclick: () => print() }, "Print for the customer"),
+        el("button", { type: "button", class: "primary", onclick: () => { load(S.mode === "walkin" ? "walkin" : S.device); go(1); } }, "Start again")));
+  }
+  const plainOption = (name) => { const o = data.options.find((x) => x.Option === name); return o ? plainName(o) : name; };
+
+  function drawAside() {
+    const who = S.mode === "walkin" ? `New customer, ${area.value}` : `Customer ${S.device}`;
+    if (error) return put(aside, el("p", { class: "small" }, who), el("p", {}, "Check the numbers on the form."));
+    if (!data) return put(aside, el("p", { class: "small" }, who), el("p", {}, "Working it out"));
+    const pick = data.verdict === null ? null : data.options[data.verdict];
+    if (!pick) return put(aside, el("p", { class: "small" }, `Answer for ${who}`), el("h2", {}, "Book a site visit first"),
+      el("p", { class: "small" }, "Nothing we sell fits safely yet."), S.step !== 3 ? el("button", { type: "button", class: "light", onclick: () => go(3) }, "See why") : null);
+    const [m1] = monthly(pick["Saves per month (Rs)"]);
+    const [b1] = moneyBack(pick);
+    put(aside, el("p", { class: "small" }, `Answer for ${who}`), el("h2", {}, plainName(pick)), productLine(pick) ? el("p", { class: "small" }, productLine(pick)) : null,
+      el("div", { class: "agrid" },
+        el("div", {}, el("span", {}, "Pay now"), el("b", {}, price(pick["Pay today (Rs)"]))),
+        el("div", {}, el("span", {}, "Power cuts covered"), el("b", {}, inTen(pick["Cuts fully covered"]))),
+        el("div", {}, el("span", {}, "Each month"), el("b", {}, m1)),
+        el("div", {}, el("span", {}, "Money back"), el("b", {}, b1))),
+      el("p", { class: "small" }, STATUS[pick.Status][0]),
+      S.step !== 3 ? el("button", { type: "button", class: "light", onclick: () => go(3) }, "See the full advice") : null);
+  }
+
+  let ticket = 0, timer = null;
+  function ask() { clearTimeout(timer); timer = setTimeout(run, 250); }
+  async function run() {
     const mine = ++ticket;
-    go.disabled = true;
-    const body = { mode: who.value, device_id: device.value, area: area.value, bill: bill.valueAsNumber, budget: budget.valueAsNumber,
+    const body = { mode: S.mode, device_id: S.device, area: area.value, bill: bill.valueAsNumber, budget: budget.valueAsNumber,
       roof_m2: roof.valueAsNumber, discom: discom.value || null, tariff_code: code.value || null,
       units_kwh: Number.isNaN(units.valueAsNumber) ? null : units.valueAsNumber, backup_hours: hours.valueAsNumber || 0,
       gruha_jyothi: gj.checked, need_backup: need.checked, has_solar: solar.checked,
       appliances: picks.filter(([i]) => i.checked).map(([i]) => i.value), extra_watts: extra.valueAsNumber || 0 };
     try {
-      if ([body.bill, body.budget, body.roof_m2].some(Number.isNaN)) throw new Error("Fill in bill, budget and roof (0 is fine).");
-      const data = await api("/api/advise", body);
-      if (mine === ticket) drawResult(data);
+      if ([body.bill, body.budget, body.roof_m2].some((x) => Number.isNaN(x) || x < 0)) throw new Error("Please fill in the bill, budget and roof space with 0 or more.");
+      const res = await api("/api/advise", body);
+      if (mine !== ticket) return;
+      data = res; error = null; chosen = null;
     } catch (err) {
-      if (mine === ticket) put(result, el("p", { class: "error", role: "alert" }, err.message));
-    } finally { go.disabled = false; }
+      if (mine !== ticket) return;
+      data = null;
+      error = /Pick at least/.test(err.message) ? "Tick at least one thing that must stay on, or untick 'Must have backup'."
+        : /greater than|less than/.test(err.message) ? "Please check the numbers: one of them is too small or too large." : err.message;
+    }
+    if (S.step === 3) drawAdvice();
+    if (S.step === 1 && S.mode === "existing") drawStep(); else drawAside();
   }
 
-  function drawResult(data) {
-    const today = data.options[0];
-    let chosen = data.verdict ?? 0;
-    const compare = el("div"), figures = el("div"), rows = el("tbody"), checks = el("div");
-    const draw = () => {
-      const o = data.options[chosen];
-      const save = o["Saves per month (Rs)"];
-      const cover = o["Cuts fully covered"], was = today.Outcomes.length ? today["Cuts fully covered"] : null;
-      const months = o["Payback (months)"];
-      put(figures, el("p", { class: "small muted" }, el("b", {}, o.Option), chosen === data.verdict ? " (our pick)" : " (you are comparing)"), kpis(
-        kpi(pct(cover), "Power cuts you stay on", data.cuts.length ? `Today ${pct(was)}. We aim for 90% or more.` : "No cuts recorded.",
-          cover >= 0.9 ? "good" : "bad"),
-        kpi(price(o["Pay today (Rs)"]), "Pay today", "Before any subsidy. Extras not included."),
-        kpi(missing(save) ? "not calculated" : rs(Math.abs(save)), missing(save) ? "Monthly effect" : save < 0 ? "You give up each month" : "You avoid each month",
-          "Base energy charges only.", save < 0 ? "warn" : save > 0 ? "good" : null),
-        kpi(months ? `${months} month${months === 1 ? "" : "s"}` : o["Pay today (Rs)"] === 0 ? "No cost" : missing(save) || missing(o["Pay today (Rs)"]) ? "Unknown" : "Never",
-          "Money back in", months ? (months > 60 ? "Longer than our 60 month limit." : "Time to recover the price.")
-            : o["Pay today (Rs)"] === 0 ? "Nothing is spent." : missing(o["Pay today (Rs)"]) ? "No price in the catalogue."
-            : missing(save) ? "Tariff not given." : "This choice does not save money.", months && months > 60 ? "warn" : null),
-        kpi(`${o["Backup hours"]} h`, "Backup when full", "At this home's usual load in a cut."),
-        kpi(five(o["5-year net cost (Rs)"]), "Over 5 years", "Price plus new batteries, minus savings."),
-        kpi(o.Status === "Meets requirements" ? "Ready" : o.Status === "Installer must confirm" ? "Check first" : o.Status === "Not suitable" ? "No" : "On hold",
-          o.Status, o["Why not"] || "", o.Status === "Meets requirements" ? "good" : o.Status === "Not suitable" ? "bad" : "warn")));
-      put(compare, data.cuts.length ? [strip(data.cuts, today.Outcomes, "Keep as is:"),
-        chosen === 0 ? el("p", { class: "muted small" }, "Pick another option below to compare.") : strip(data.cuts, o.Outcomes, `${o.Option}:`), legend()]
-        : el("p", { class: "muted" }, "No power cuts were recorded to replay."));
-      put(checks, el("h2", {}, `Checks: ${o.Option}`), el("p", {}, el("b", {}, o.Status), o.Note ? `. ${o.Note}` : ""),
-        o.checks.length ? bullets(o.checks.map((c) => `${c.check}: ${c.state === "pass" ? "passes" : c.state === "fail" ? "fails" : "not established"}. ${c.detail}`))
-          : el("p", { class: "muted small" }, o["Why not"] || "Nothing to check."));
-      put(rows, data.options.map((x, i) => el("tr", { class: i === data.verdict ? "pick" : null, "aria-selected": String(i === chosen) },
-        el("td", {}, el("button", { type: "button", onclick: () => { chosen = i; draw(); } }, x.Option)),
-        el("td", { class: "num" }, price(x["Pay today (Rs)"])), el("td", { class: "num" }, saves(x["Saves per month (Rs)"])),
-        el("td", {}, payback(x)), el("td", { class: "num" }, pct(x["Cuts fully covered"])), el("td", { class: "num" }, five(x["5-year net cost (Rs)"])),
-        el("td", {}, i === data.verdict ? el("b", {}, "Our pick. ") : null, x.Status, x["Why not"] ? el("div", { class: "small muted" }, x["Why not"]) : null))));
-    };
-    put(result,
-      el("p", { class: "answer" + (data.verdict === null ? " refuse" : "") }, data.reason),
-      data.deferred ? el("p", { class: "note noprint" }, "This unit has an open screening alert. Hardware is held until a diagnosis is logged in the service desk. ",
-        el("a", { href: `#call/${device.value}` }, "Open the case")) : null,
-      figures, compare, checks,
-      el("h2", {}, "Every option"),
-      el("div", { class: "scroll" }, el("table", {}, el("thead", {}, el("tr", {}, ["Option", "Pay today", "Avoided a month", "Payback", "Cuts covered", "5 years", "Verdict"]
-        .map((h, i) => el("th", { class: [1, 2, 4, 5].includes(i) ? "num" : null }, h)))), rows)),
-      el("h2", {}, "What this answer rests on"),
-      Object.entries(data.basis).map(([name, items]) => [el("h3", {}, name), bullets(items)]),
-      el("h2", {}, "What would change our answer"),
-      data.changes.length ? bullets(data.changes.map((c) => `If ${c.if}: ${c.then}.`)) : el("p", {}, "None of our test changes flips it."),
-      el("p", { class: "small muted", style: "margin-top:14px" }, "Estimates from past data. Catalogue prices exclude installation extras. Not a quotation."),
-      el("button", { class: "noprint", style: "margin-top:10px", onclick: () => print() }, "Print for the customer"));
-    draw();
-  }
+  device.addEventListener("change", () => { load(device.value); });
+  area.addEventListener("change", ask);
+  [bill, units, budget, roof, hours, extra].forEach((i) => i.addEventListener("input", ask));
+  [discom, code].forEach((i) => i.addEventListener("change", ask));
+  [gj, need, solar, ...picks.map(([i]) => i)].forEach((i) => i.addEventListener("change", ask));
 
-  who.addEventListener("change", () => { switchMode(); ask(); });
-  device.addEventListener("change", () => { fillDemo(); ask(); });
-  area.addEventListener("change", () => ask());
-  const form = el("form", { class: "panel noprint", novalidate: true, onsubmit: ask },
-    field("Who is at the table", who), existingBox, walkinBox,
-    field("Monthly electricity bill, Rs", bill), field("Power company on the bill", discom), field("Tariff code on the bill", code),
-    field("Units used a month, if on the bill", units), field("Budget today, Rs", budget), field("Shade-free roof, square metres", roof),
-    field("Hours of backup wanted (0 = no target)", hours), gjRow, needRow, go,
-    el("p", { class: "small muted", style: "margin-top:8px" }, "Example units come with made-up customer inputs."));
-  put(view, el("div", { class: "split" }, form, result));
-  switchMode();
-  ask();
+  put(view, el("div", { class: "advisor-head" }, el("h1", {}, "Advise a customer"),
+    el("p", { class: "muted" }, "Answer \"What should I buy?\" in three steps. Fixing what they have, or buying nothing, is a good answer when it fits.")),
+    el("p", { class: "lab" }, "Start with an example customer"), examples, stepper,
+    el("div", { class: "advisor" }, main, aside));
+  const start = EXAMPLES.some(([id]) => id === arg) ? arg : "SV-0054";
+  load(start);
 }
 
 // ---------- can you trust it ----------
