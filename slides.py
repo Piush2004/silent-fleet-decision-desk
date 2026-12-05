@@ -65,7 +65,7 @@ and by how often they run out. "Usual" and "worth a look" are our screening leve
 def alerts_slide():
     calls = pd.read_csv(OUT / "call_list.csv")
     top = calls.groupby("category").head(2).sort_values(["priority", "score"], ascending=[True, False]).head(6)
-    rows = [(r.device_id, r.area, r.priority.split()[0], r.problem, r.evidence.split(" | ")[0], r.action,
+    rows = [(r.device_id, r.area, {"P1": "Urgent", "P2": "Call first", "P3": "Call next", "P4": "When free"}[r.priority.split()[0]], r.problem, r.evidence.split(" | ")[0], r.action,
              "Rs 600" if r.cost_inr == 600 else "not priced") for r in top.itertuples()]
     one = calls.iloc[0]
     past = json.loads((OUT / "time_travel.json").read_text())
@@ -73,7 +73,7 @@ def alerts_slide():
              f"{t['rule']['right']} of {t['flagged']} ({round(100 * t['rule']['precision'])}%)",
              f"{t['baseline']['right']} of {t['flagged']} ({round(100 * t['baseline']['precision'])}%)",
              f"{t['had_trouble']} of {t['cohort']}") for t in past]
-    return f"""<h1>2. Who to contact: {V('alerts.P2')} high and {V('alerts.P3')} medium screening alerts</h1>
+    return f"""<h1>2. Customers to call: {V('alerts.P2')} "call first" and {V('alerts.P3')} "call next"</h1>
 <p><b>{len(top)} representative high-priority examples of {len(calls)} alerts.</b> The full queue, each with its own script, is in the app and call_list.csv.
 Alerts are not confirmed faults. Data to 30 April 2026.</p>
 {table(rows, ["Unit", "Area", "Level", "What the data shows", "Evidence (1 Feb to 30 Apr 2026)", "Next step", "Visit"])}
@@ -114,12 +114,30 @@ a small unit covers it. Tubular because every home UPS in the fleet runs lead-ac
 counts. Hours = share x 730, shown only at 90% coverage or better. Service pilot and sales pilot are separate lists.</div>"""
 
 
+def plain_name(name):
+    """Same plain names as the app's advisor screen; the product stays visible underneath."""
+    short = name.replace("Suryavolt ", "")
+    if name == "Buy nothing new":
+        return "Keep what they have"
+    if name.startswith("Settings audit"):
+        return "Change a setting: keep half the battery for power cuts"
+    if "grid-tie" in name:
+        return f"Add rooftop solar, no backup <span class=s>({short.replace('Keep backup + add grid-tie solar ', '')})</span>"
+    if "kWp" in name:
+        return f"Solar with battery backup <span class=s>({short})</span>"
+    if name.startswith("New battery: 2 x") or name.startswith("Bigger"):
+        return f"Bigger battery <span class=s>({short.split(': ')[-1]})</span>"
+    if name.startswith("New battery"):
+        return f"New battery <span class=s>({short.split(': ')[-1]})</span>"
+    return f"New inverter and battery <span class=s>({short})</span>"
+
+
 def buy_slide():
     def compare(device):
-        rows = [(r["option"].replace("Suryavolt ", ""), r["pay"], r["benefit"], r["payback"], r["hours"], r["cover"], r["verdict"])
+        rows = [(plain_name(r["option"]), r["pay"], r["benefit"], r["payback"], r["hours"], r["cover"], r["verdict"])
                 for r in evidence.panel(device)]
-        return table(rows, ["Option", "Pay today", "Benefit / month", "Payback", "Backup when full", "Cuts covered", "Verdict"],
-                     pick=lambda r: r[-1].startswith("CHOSEN"))
+        return table(rows, ["Option", "Pay now", "Each month", "Money back in", "Backup when full", "Power cuts covered", "Verdict"],
+                     pick=lambda r: r[-1].startswith("OUR PICK"))
 
     def head(d, what):
         asked = a.DEMO[d]
@@ -131,14 +149,16 @@ def buy_slide():
     day_use = cur["load_kwh_month"] * a.units().day_load_share["SV-0021"]
     possible = cur["pv_wp"] / 1000 * a.YIELD * 30.4
     return f"""<h1>4. "So what should I buy?" Every option side by side, including nothing</h1>
+<p class=s style="margin:-1mm 0 1mm">In the app a customer executive goes through three steps (the customer, what they need, our advice) and gets the answer in these
+plain words, with a line ready to read out. The maths sits behind "Show the calculation".</p>
 {head("SV-0054", "solar hybrid, battery low when cuts start")}{compare("SV-0054")}
 <p class=s><b>Why Rs 600 and not a bigger battery:</b> cuts here usually start near 20% charge. We assume a new battery would be run down the same
 way, so a bigger one still starts mostly empty; holding 50% back changes that. It gives up some solar saving. Installer must confirm the setting exists.</p>
 {head("SV-0009", "home UPS that already works")}{compare("SV-0009")}
 <div class=c><div class=k><b>SV-0025:</b> {V('demo.SV-0025.answer')} (switches off with charge left). Price not in catalogue, so payback not calculable.</div>
-<div class=k><b>SV-0021:</b> {V('demo.SV-0021.answer')}. Rs 600; Rs {inr(V('demo.SV-0021.avoided'))} a month = about {V('demo.SV-0021.avoided') / V('tariff.LT-1'):.0f} units x Rs
+<div class=k><b>SV-0021:</b> Change a setting: use solar first, keep half the battery for power cuts. Rs 600; Rs {inr(V('demo.SV-0021.avoided'))} a month = about {V('demo.SV-0021.avoided') / V('tariff.LT-1'):.0f} units x Rs
 {V('tariff.LT-1'):.2f} (home daytime use {day_use:.0f} units; panels could make {possible:.0f}, made {cur['pv_kwh_month']:.0f}). Best case.</div></div>
-<p class=s style="margin-top:1.5mm"><b>Cuts covered</b> = recorded cuts (May 2025 to Apr 2026) the home stays powered through, out of all its cuts. <b>Record</b> = what happened;
+<p class=s style="margin-top:1.5mm"><b>Power cuts covered</b> = how many of last year's recorded cuts (May 2025 to Apr 2026) the home gets through if they happened again; we want 9 in 10. <b>Record</b> = what happened;
 <b>replay</b> = our model. <b>Benefit</b> = avoided base energy charges only (no fixed charge, surcharge, FPPCA, tax, true-up); subsidy not deducted.
 Bill, budget, roof are made-up demo inputs; walk-ins tick their appliances in the app. Energy model accuracy: slide 5.</p>"""
 

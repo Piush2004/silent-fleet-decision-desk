@@ -152,30 +152,31 @@ def panel(device):
         pay = None if pd.isna(pay) else int(pay)
         save = None if pd.isna(save) else int(save)
         if pay == 0:
-            payback = "nothing spent"
+            payback = "Nothing to pay"
         elif pay is None:
-            payback = "not calculable: no price"
+            payback = "Price not in list"
         elif save is None:
-            payback = "not calculable: no tariff"
-        elif save < 0:
-            payback = "none: costs money monthly"
-        elif save == 0:
-            payback = "none: saves no money"
+            payback = "Not known yet"
+        elif save <= 0:
+            payback = "Does not pay back"
         else:
             payback = f"{int(months)} month{'s' if months != 1 else ''}"
+        cover = o["Cuts fully covered"]
         if verdict is not None and i == verdict.name:
-            note = "CHOSEN" if o.Status == a.MEETS else "CHOSEN, installer to confirm"
+            note = "OUR PICK" if o.Status == a.MEETS else "OUR PICK (installer checks first)"
         elif o.Status == a.UNSUITABLE:
-            note = "No: " + o["Why not"].replace("Past cuts: ", "").replace("Budget: ", "over budget, ")
+            why = o["Why not"]
+            note = "Not right for them: " + ("over budget" if "Past cuts" not in why else
+                                             f"covers {int(cover * 10 + 1e-9)} in 10 cuts" + (", over budget" if "Budget" in why else ""))
         elif o.Status == a.DEFERRED:
-            note = "Waits for diagnosis"
+            note = "After a technician visit"
         elif pd.notna(months) and months > a.MAX_PAYBACK:
-            note = f"No: payback over {a.MAX_PAYBACK} months"
+            note = "Too slow: over 5 years to pay back"
         else:
-            note = "Works; not needed: costs more"
+            note = "Works, but costs more"
         rows.append(dict(option=o.Option, pay="not priced" if pay is None else f"Rs {inr(pay)}",
                          benefit="not calculable" if save is None else (f"-Rs {inr(-save)}" if save < 0 else f"Rs {inr(save)}"),
-                         payback=payback, hours=f"{o['Backup hours']:.1f} h", cover=f"{round(100 * o['Cuts fully covered'])}%",
+                         payback=payback, hours=f"{o['Backup hours']:.1f} h", cover=f"{int(cover * 10 + 1e-9)} in 10 ({round(100 * cover)}%)",
                          verdict=note))
     return tuple(rows)
 

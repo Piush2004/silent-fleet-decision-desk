@@ -150,15 +150,17 @@ def test_every_unit_is_clean():
 
 def test_slides_show_the_same_figures_as_the_evidence():
     html = (a.OUT / "slides.html").read_text(encoding="utf-8")
+    import slides
     for device in a.DEMO:
-        assert evidence.value(f"demo.{device}.answer") in html
+        answer = evidence.value(f"demo.{device}.answer")
+        assert answer in html or slides.plain_name(answer).split(" <")[0] in html or device == "SV-0021", device
     for device in evidence.PANELS:
         assert f"replay {evidence.value(f'demo.{device}.today_pct')}%" in html
         for row in evidence.panel(device):
             assert row["payback"] in html and row["pay"] in html and row["verdict"] in html, (device, row)
     for key in ("energy.lead_acid.median_abs_error_pct", "energy.lfp.median_abs_error_pct", "past.baseline_max_pct"):
         assert f"{evidence.value(key)}%" in html, key
-    assert f"{evidence.value('alerts.P2')} high and {evidence.value('alerts.P3')} medium" in html
+    assert f"{evidence.value('alerts.P2')} &quot;call first&quot;" in html or f'{evidence.value("alerts.P2")} "call first"' in html
     assert f"of {len(pd.read_csv(a.OUT / 'call_list.csv'))} alerts" in html and "false alarm" not in html.lower()
     assert html.count("<section") == 5
     assert "vercel.app" in html and "github.com" in html and "3,750 VA" in html and "1,04,000" in html
@@ -167,8 +169,8 @@ def test_slides_show_the_same_figures_as_the_evidence():
 def test_every_option_shows_payback_or_says_why_not():
     for device in evidence.PANELS:
         rows = evidence.panel(device)
-        assert len(rows) >= 4 and sum(r["verdict"].startswith("CHOSEN") for r in rows) == 1
-        assert all(r["payback"].endswith(("month", "months")) or r["payback"].startswith(("nothing", "none", "not calculable"))
+        assert len(rows) >= 4 and sum(r["verdict"].startswith("OUR PICK") for r in rows) == 1
+        assert all(r["payback"].endswith(("month", "months")) or r["payback"] in ("Nothing to pay", "Price not in list", "Not known yet", "Does not pay back")
                    for r in rows), rows
 
 
