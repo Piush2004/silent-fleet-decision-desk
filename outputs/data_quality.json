@@ -1,0 +1,17 @@
+{
+ "raw_rows": 5658105,
+ "clean_rows": 5650463,
+ "invalid_timestamp_rows": 240,
+ "exact_copies_removed": 7386,
+ "conflicting_rows_removed": 16,
+ "soc_out_of_range_blanked": 86,
+ "temperature_sentinel_blanked": 83,
+ "grid_voltage_dropouts_blanked": 309,
+ "other_out_of_range": 0,
+ "unknown_fault_codes": 235,
+ "fault_blank": 1883527,
+ "removed": 7642,
+ "fleet_data_end": "2026-04-30",
+ "coverage_method": "readings received / 5-minute slots between each unit's first and last reading",
+ "lowest_unit_coverage_pct": 98.4
+}

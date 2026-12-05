@@ -1,0 +1,30 @@
+# private: notes, speech, logs, case entries, local tool state
+.remember/
+.claude/
+docs/
+old/
+guide.py
+*.db
+__pycache__/
+.pytest_cache/
+
+# raw data stays local; only the device list and price list are published
+*.zip
+silent_fleet_data/**
+!silent_fleet_data/
+!silent_fleet_data/silent_fleet_data/
+!silent_fleet_data/silent_fleet_data/devices.csv
+!silent_fleet_data/silent_fleet_data/catalogue.csv
+
+# only the summaries the site needs
+outputs/*
+!outputs/area_ranking.csv
+!outputs/call_list.csv
+!outputs/daily.csv
+!outputs/data_quality.csv
+!outputs/data_quality.json
+!outputs/fault_windows.csv
+!outputs/monthly.csv
+!outputs/power_cuts.csv
+!outputs/time_travel.json
+!outputs/unit_facts.csv

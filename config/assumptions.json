@@ -1,0 +1,33 @@
+{
+  "usable_statuses": ["verified_primary", "reviewer_checked", "catalogue"],
+  "tariffs": [
+    {"id": "lt1_fy2026_27", "tariff_code": "LT-1", "category": "domestic", "discoms": ["BESCOM", "MESCOM", "CESC", "HESCOM", "GESCOM"],
+     "energy_inr_per_kwh": 5.80, "fixed_inr_per_kw_month": 150, "status": "reviewer_checked",
+     "effective_from": "2026-04-01", "effective_to": "2027-03-31", "review_by": "2027-03-01",
+     "source": "KERC Combined Tariff Order, 27 March 2025, Annexure 9",
+     "limits": ["Checked by the project reviewer; the build could not open the order (HTTP 403)", "Base charge only: no FPPCA, tax, surcharge or true-up"]},
+    {"id": "lt2_fy2026_27", "tariff_code": "LT-2", "category": "named private institutions, nursing homes and hospitals",
+     "discoms": ["BESCOM", "MESCOM", "CESC", "HESCOM", "GESCOM"], "energy_inr_per_kwh": 6.55, "fixed_inr_per_kw_month": 195,
+     "status": "reviewer_checked", "effective_from": "2026-04-01", "effective_to": "2027-03-31", "review_by": "2027-03-01",
+     "source": "KERC Combined Tariff Order, 27 March 2025, Annexure 9",
+     "limits": ["Not a general commercial tariff", "Base charge only"]},
+    {"id": "lt3a_fy2026_27", "tariff_code": "LT-3(a)", "category": "specified commercial lighting, heating and motive power",
+     "discoms": ["BESCOM", "MESCOM", "CESC", "HESCOM", "GESCOM"], "energy_inr_per_kwh": 6.80, "fixed_inr_per_kw_month": 215,
+     "status": "reviewer_checked", "effective_from": "2026-04-01", "effective_to": "2027-03-31", "review_by": "2027-03-01",
+     "source": "KERC Combined Tariff Order, 27 March 2025, Annexure 9",
+     "limits": ["Take the code from the customer's bill", "Base charge only"]}
+  ],
+  "export": [
+    {"id": "export_domestic_unsubsidised", "tariff_codes": ["LT-1"], "inr_per_kwh": 3.89, "status": "verified_primary",
+     "effective_from": "2026-08-25", "effective_to": "2029-06-30", "review_by": "2027-06-30",
+     "source": "KERC tariff order dated 25.08.2026, https://srtpv.bescom.org/document/KERC%20Tariff%20Order%20from%2025.08.2026.pdf",
+     "limits": ["Domestic rooftop 1-10 kW", "Surplus settlement rules not checked"]}
+  ],
+  "subsidy": {"deducted": false,
+    "text": "A central scheme (PM Surya Ghar) exists for eligible domestic consumers. It is not deducted: eligibility, registered vendor and installation approval are not verified."},
+  "engineering": {
+    "inverter_efficiency": 0.85, "empty_soc_pct": 7, "solar_kwh_per_kwp_day": 4.0, "roof_m2_per_kwp": 10,
+    "motor_surge_factor": 3, "life_years_lead_acid": 3.5, "life_years_lfp": 8, "recharge_hours": 10,
+    "reserve_held": 0.5, "max_payback_months": 60, "target_cover": 0.9, "fleet_share_lead_acid": 0.69, "fleet_share_lfp": 0.84
+  }
+}

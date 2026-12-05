@@ -1,0 +1,66 @@
+[
+ {
+  "as_of": "2025-09-30",
+  "flagged": 10,
+  "had_trouble": 11,
+  "cohort": 50,
+  "rule": {
+   "right": 7,
+   "precision": 0.7,
+   "recall": 0.64
+  },
+  "baseline": {
+   "right": 2,
+   "precision": 0.2,
+   "recall": 0.18
+  }
+ },
+ {
+  "as_of": "2025-11-30",
+  "flagged": 7,
+  "had_trouble": 12,
+  "cohort": 50,
+  "rule": {
+   "right": 5,
+   "precision": 0.71,
+   "recall": 0.42
+  },
+  "baseline": {
+   "right": 1,
+   "precision": 0.14,
+   "recall": 0.08
+  }
+ },
+ {
+  "as_of": "2026-01-31",
+  "flagged": 6,
+  "had_trouble": 17,
+  "cohort": 50,
+  "rule": {
+   "right": 6,
+   "precision": 1.0,
+   "recall": 0.35
+  },
+  "baseline": {
+   "right": 3,
+   "precision": 0.5,
+   "recall": 0.18
+  }
+ },
+ {
+  "as_of": "2026-03-05",
+  "flagged": 7,
+  "had_trouble": 25,
+  "cohort": 50,
+  "rule": {
+   "right": 7,
+   "precision": 1.0,
+   "recall": 0.28
+  },
+  "baseline": {
+   "right": 3,
+   "precision": 0.43,
+   "recall": 0.12
+  }
+ }
+]
