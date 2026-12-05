@@ -11,6 +11,9 @@ import evidence
 
 OUT = a.OUT
 V = evidence.value
+inr = evidence.inr
+LIVE, CODE = "silent-fleet-decision-desk.vercel.app", "github.com/Piush2004/silent-fleet-decision-desk"
+BY = "Piush Kole"
 BROWSERS = [r"C:\Program Files\Google\Chrome\Application\chrome.exe",
             r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"]
 CSS = """@page{size:297mm 167mm;margin:0}*{box-sizing:border-box;margin:0;padding:0}
@@ -48,7 +51,8 @@ def field_guide():
         ("fault_code", "E01 overload, E03 empty, E04 cells, E05 mains", "know why it stopped", "E00", "repeats. Blank = not reported"),
         ("cycle_count, battery_status", "wear; charge, drain, idle", "compare use against warranty", "slow rise", "sudden reset"),
         ("device_id, timestamp", "which unit, when (IST)", "tie events to a customer, in order", "every 5 minutes", "gaps, odd dates")]
-    return f"""<h1>1. Field guide: three machines, one language</h1><div class=c>
+    return f"""<h1>1. Field guide: three machines, one language</h1>
+<p class=s style="margin:-1mm 0 1.5mm"><b>The Silent Fleet: Suryavolt decision desk.</b> {BY}, InferWorks Hackathon 2026. Try it: <b>{LIVE}</b></p><div class=c>
 <div><b>Home UPS (25)</b><br>Charges from the wall, runs chosen circuits in a cut. Lead-acid battery.</div>
 <div><b>Solar hybrid (25)</b><br>Panels, wall and lithium (LFP) battery. Settings decide which source goes first.</div>
 <div><b>Grid-tie solar (4)</b><br>Panels only, no battery. No backup.</div></div>
@@ -87,7 +91,7 @@ def area_slide():
     areas = pd.read_csv(OUT / "area_ranking.csv")
     kinds = pd.read_csv(a.DATA / "devices.csv").groupby("area").area_type.first()
     top = areas.off_sample_share.max()
-    offer = {"High": "Size to the home's peak + tubular", "Moderate": "1,000-1,100 VA + tubular + service plan",
+    offer = {"High": "Size to the site's peak + tubular", "Moderate": "1,000-1,100 VA + tubular + service plan",
              "Low": "No big backup; test service, solar"}
     rows = [(i + 1, r.area, kinds[r.area], f"{r.units}{' (few)' if r.limited_sample else ''}", f"{r.units_with_alert} of {r.units}",
              f"<span class=bar style='width:{22 * r.off_sample_share / top:.1f}mm'></span>{r.off_sample_share * 100:.2f}%",
@@ -95,13 +99,16 @@ def area_slide():
              offer[r.segment.split()[0]]) for i, r in enumerate(areas.itertuples())]
     units = a.units().assign(segment=lambda u: u.area.map(areas.set_index("area").segment.str.split().str[0]))
     load = units.groupby("segment")[["outage_load_w", "load_p99_w"]].median()
+    low = areas[areas.segment.str.startswith("Low")].cut_median_min
+    low_min = (low.min(), low.max())
     return f"""<h1>3. Observed power availability differs across sampled Bengaluru areas</h1>
 {table(rows, ["#", "Area", "Location profile (not a tariff)", "Units", "Service: units with alert", "Sales: readings with no mains",
               "Coverage", "Est. hours a month", "Offer to test"])}
 <div class=k><b>Why these offers (to test, not a product for every home).</b> High, 6+ est. hours a month: a typical cut draws about
-{load.outage_load_w['High']:.0f} W but the 99th-percentile load is about {load.load_p99_w['High']:.0f} W, above a 1,000 VA (800 W) unit, so size to each home.
+{load.outage_load_w['High']:.0f} W but the 99th-percentile load is about {load.load_p99_w['High']:.0f} W, above a 1,000 VA (800 W) unit, so size to each home or shop.
 Moderate, 2 to 6 hours: about {load.outage_load_w['Moderate']:.0f} W in a cut and {load.load_p99_w['Moderate']:.0f} W at the 99th percentile, so 800-880 W usually fits.
-Low: backup is rarely needed. Tubular because every home UPS in the fleet runs lead-acid and lithium support on a UPS is not shown.</div>
+Low: typical cut {low_min[0]:.0f} to {low_min[1]:.0f} minutes and about {load.outage_load_w['Low']:.0f} W in a cut: <b>a 3,750 VA unit is far too big here</b>;
+a small unit covers it. Tubular because every home UPS in the fleet runs lead-acid and lithium support on a UPS is not shown.</div>
 <div class=k><b>Kavya's point holds for the connected units:</b> {areas.area[0]} {areas.off_sample_share[0] * 100:.2f}% against {areas.area.iloc[-1]}
 {areas.off_sample_share.iloc[-1] * 100:.2f}% of readings with no mains. <b>Exposure is not demand</b>: 3 to 7 units an area, no dealer sales or household
 counts. Hours = share x 730, shown only at 90% coverage or better. Service pilot and sales pilot are separate lists.</div>"""
@@ -117,28 +124,23 @@ def buy_slide():
     def head(d, what):
         asked = a.DEMO[d]
         roof = f", roof {asked['roof_m2']} m2" if asked["roof_m2"] else ""
-        return (f"<h2>{d}: {what}. Bill Rs {asked['bill']:,}, budget Rs {asked['budget']:,}{roof}, LT-1. "
+        return (f"<h2>{d}: {what}. Bill Rs {inr(asked['bill'])}, budget Rs {inr(asked['budget'])}{roof}, LT-1. "
                 f"{V(f'demo.{d}.cuts')} cuts: record {V(f'demo.{d}.recorded_pct')}%, replay {V(f'demo.{d}.today_pct')}% stayed on</h2>")
 
     cur = a.home_from_unit("SV-0021", **a.DEMO["SV-0021"])[0]["current"]
     day_use = cur["load_kwh_month"] * a.units().day_load_share["SV-0021"]
     possible = cur["pv_wp"] / 1000 * a.YIELD * 30.4
-    e = a.validate_energy()
-    lead, lfp = e["lead_acid"], e["lfp"]
     return f"""<h1>4. "So what should I buy?" Every option side by side, including nothing</h1>
 {head("SV-0054", "solar hybrid, battery low when cuts start")}{compare("SV-0054")}
 <p class=s><b>Why Rs 600 and not a bigger battery:</b> cuts here usually start near 20% charge. We assume a new battery would be run down the same
 way, so a bigger one still starts mostly empty; holding 50% back changes that. It gives up some solar saving. Installer must confirm the setting exists.</p>
 {head("SV-0009", "home UPS that already works")}{compare("SV-0009")}
 <div class=c><div class=k><b>SV-0025:</b> {V('demo.SV-0025.answer')} (switches off with charge left). Price not in catalogue, so payback not calculable.</div>
-<div class=k><b>SV-0021:</b> {V('demo.SV-0021.answer')}. Rs 600; Rs {V('demo.SV-0021.avoided'):,} a month = about {V('demo.SV-0021.avoided') / V('tariff.LT-1'):.0f} units x Rs
+<div class=k><b>SV-0021:</b> {V('demo.SV-0021.answer')}. Rs 600; Rs {inr(V('demo.SV-0021.avoided'))} a month = about {V('demo.SV-0021.avoided') / V('tariff.LT-1'):.0f} units x Rs
 {V('tariff.LT-1'):.2f} (home daytime use {day_use:.0f} units; panels could make {possible:.0f}, made {cur['pv_kwh_month']:.0f}). Best case.</div></div>
 <p class=s style="margin-top:1.5mm"><b>Cuts covered</b> = recorded cuts (May 2025 to Apr 2026) the home stays powered through, out of all its cuts. <b>Record</b> = what happened;
 <b>replay</b> = our model. <b>Benefit</b> = avoided base energy charges only (no fixed charge, surcharge, FPPCA, tax, true-up); subsidy not deducted.
-Bill, budget, roof are made-up demo inputs; walk-ins tick their appliances in the app. <b>Energy model, median absolute % error:</b> lead-acid
-{V('energy.lead_acid.median_abs_error_pct')}% ({lead['all']['windows']} of {lead['found']} run-outs usable, {lead['all']['units']} units); lithium
-{V('energy.lfp.median_abs_error_pct')}% ({lfp['all']['windows']} of {lfp['found']}, {lfp['all']['units']} units, exploratory, under-predicts). Left out: under 90% data
-coverage ({lead['left_out_low_coverage']}; {lfp['left_out_low_coverage']}) or no earlier data ({lead['left_out_no_earlier_data']}; {lfp['left_out_no_earlier_data']}). Tariff checked by our reviewer.</p>"""
+Bill, budget, roof are made-up demo inputs; walk-ins tick their appliances in the app. Energy model accuracy: slide 5.</p>"""
 
 
 def left_out():
@@ -155,9 +157,19 @@ def left_out():
                 ("Repeat cases", "resolved cases with a repeat alert within 90 days / resolved cases with a full 90-day follow-up"),
                 ("Replacements avoided", "replacement proposals dropped after technician review / proposals reviewed"),
                 ("Advice rejected", "disputed recommendations / recommendations presented")]
+    e = a.validate_energy()
+    lead, lfp = e["lead_acid"], e["lfp"]
+    energy = [("Lead-acid", f"{V('energy.lead_acid.median_abs_error_pct')}%", f"{lead['all']['windows']} of {lead['found']}", lead["all"]["units"]),
+              ("Lithium (exploratory)", f"{V('energy.lfp.median_abs_error_pct')}%", f"{lfp['all']['windows']} of {lfp['found']}", lfp["all"]["units"])]
     return f"""<h1>5. What we left out, and the pilot that would prove it</h1><div class=c><div>{table(rows, ["Left out", "Why"])}</div>
 <div>{table(measures, ["Pilot measure (no target promised)", "Definition"])}</div></div>
-<h2>Handled, not hidden</h2><p>{V('data.raw_rows'):,} readings. Left out: {V('data.exact_copies_removed'):,} exact copies,
+<div class=c><div><h2>How well the energy model matches recorded run-outs</h2>{table(energy, ["Battery", "Median absolute % error",
+"Run-outs used", "Units"])}<p class=s>Predicted from each unit's earlier readings only, then compared with energy the home really used. Lithium under-predicts.
+Left out: under 90% data coverage ({lead['left_out_low_coverage']}; {lfp['left_out_low_coverage']}) or no earlier data
+({lead['left_out_no_earlier_data']}; {lfp['left_out_no_earlier_data']}). Tariff figures checked by our reviewer.</p></div>
+<div><h2>Try it</h2><p style="font-size:13pt;line-height:1.5">Live demo: <b>{LIVE}</b><br>Code: <b>{CODE}</b></p>
+<p class=s>Read-only online copy. Suryavolt and its customers are fictional.</p></div></div>
+<h2>Handled, not hidden</h2><p>{inr(V('data.raw_rows'))} readings. Left out: {inr(V('data.exact_copies_removed'))} exact copies,
 {V('data.conflicting_rows_removed')} conflicting rows, {V('data.invalid_timestamp_rows')} rows dated year 2000. Raw files unchanged.</p>
 <h2>Next</h2><ul><li>Live gateway feed and CRM link. Technicians log each diagnosis: those become the labels that test every rule.</li>
 <li>Get maker specifications (charging, surge, temperature) so "installer must confirm" can become pass or fail.</li></ul>"""
@@ -165,7 +177,7 @@ def left_out():
 
 def main():
     pages = [field_guide(), alerts_slide(), area_slide(), buy_slide(), left_out()]
-    foot = "Suryavolt decision desk. Historical data to 30 April 2026, not live. Sources: EVIDENCE.md"
+    foot = f"{BY}. Historical data to 30 April 2026, not live. Live demo: {LIVE} | Code: {CODE}"
     html = f"<!doctype html><meta charset=utf-8><style>{CSS}</style>" + "".join(
         f"<section{' class=dense' if i in (2, 3) else ''}>{page}<div class=n>{foot} | {i}/5</div></section>" for i, page in enumerate(pages, 1))
     src, pdf = OUT / "slides.html", OUT / "slides.pdf"

@@ -13,6 +13,9 @@ CLASSES = ("telemetry-reported", "registry-recorded", "customer-provided", "cata
            "assumed", "calculated", "unverified")
 
 
+inr = money.inr
+
+
 def rec(id, value, unit, source, fields, filter, window, formula, cls, caveat):
     assert cls in CLASSES, cls
     return dict(id=id, value=value, unit=unit, source=source, fields=fields, filter=filter, window=window,
@@ -170,8 +173,8 @@ def panel(device):
             note = f"No: payback over {a.MAX_PAYBACK} months"
         else:
             note = "Works; not needed: costs more"
-        rows.append(dict(option=o.Option, pay="not priced" if pay is None else f"Rs {pay:,}",
-                         benefit="not calculable" if save is None else (f"-Rs {-save:,}" if save < 0 else f"Rs {save:,}"),
+        rows.append(dict(option=o.Option, pay="not priced" if pay is None else f"Rs {inr(pay)}",
+                         benefit="not calculable" if save is None else (f"-Rs {inr(-save)}" if save < 0 else f"Rs {inr(save)}"),
                          payback=payback, hours=f"{o['Backup hours']:.1f} h", cover=f"{round(100 * o['Cuts fully covered'])}%",
                          verdict=note))
     return tuple(rows)

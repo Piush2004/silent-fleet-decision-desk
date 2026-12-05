@@ -161,6 +161,7 @@ def test_slides_show_the_same_figures_as_the_evidence():
     assert f"{evidence.value('alerts.P2')} high and {evidence.value('alerts.P3')} medium" in html
     assert f"of {len(pd.read_csv(a.OUT / 'call_list.csv'))} alerts" in html and "false alarm" not in html.lower()
     assert html.count("<section") == 5
+    assert "vercel.app" in html and "github.com" in html and "3,750 VA" in html and "1,04,000" in html
 
 
 def test_every_option_shows_payback_or_says_why_not():
