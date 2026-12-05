@@ -22,8 +22,9 @@ import evidence
 import money
 
 ROOT = Path(__file__).parent
-DB = Path(os.environ.get("SILENT_DB", ROOT / "outputs" / "feedback.db"))
-READONLY = os.environ.get("SILENT_READONLY") == "1"       # public copy: nobody can write to the case log
+HOSTED = "VERCEL" in os.environ                           # a public copy: only /tmp is writable there
+DB = Path(os.environ.get("SILENT_DB", "/tmp/feedback.db" if HOSTED else ROOT / "outputs" / "feedback.db"))
+READONLY = HOSTED or os.environ.get("SILENT_READONLY") == "1"       # nobody can write to a public case log
 APPLIANCES = {"Wi-Fi router": (15, False), "LED lights (6)": (60, False), "Ceiling fans (3)": (210, False), "TV": (100, False),
               "Laptop": (60, False), "Fridge": (200, True), "Mixer": (500, True), "Desktop PC": (250, False),
               "Water pump": (750, True), "Inverter AC": (1200, True)}      # typical running watts, has a motor

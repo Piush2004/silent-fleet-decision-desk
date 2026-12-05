@@ -43,6 +43,6 @@ Code, the device list, the price list and computed summaries. **The raw 5-minute
 `pipeline.py` and the data tests need the original files placed in `silent_fleet_data/silent_fleet_data/telemetry/`.
 `python server.py` runs from the included summaries.
 
-Set `SILENT_READONLY=1` for a public copy: the case log cannot be written to.
+On Vercel the app starts read-only (also with `SILENT_READONLY=1`): the case log cannot be written to.
 
 Hackathon prototype. Suryavolt Power Systems, its staff and its customers are fictional. Historical data, not live advice.

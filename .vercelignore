@@ -1,0 +1,16 @@
+# same rule as .gitignore: nothing private and no raw telemetry is ever uploaded
+.remember
+.claude
+.git
+docs
+old
+guide.py
+*.db
+*.zip
+__pycache__
+.pytest_cache
+silent_fleet_data/silent_fleet_data/telemetry
+silent_fleet_data/silent_fleet_data/data_dictionary.md
+outputs/slides.pdf
+outputs/slides.html
+test_*.py
