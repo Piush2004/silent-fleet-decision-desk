@@ -611,53 +611,8 @@ async function sellPage(arg, stale) {
   load(start);
 }
 
-// ---------- can you trust it ----------
-async function proofPage(_, stale) {
-  put(view, el("p", { class: "muted" }, "Re-checking against the record"));
-  const p = await api("/api/proof");
-  if (stale()) return;
-  const e = p.evidence;
-  const table = (head, rows) => el("div", { class: "scroll" }, el("table", {},
-    el("thead", {}, el("tr", {}, head.map((h) => el("th", {}, h)))), el("tbody", {}, rows.map((r) => el("tr", {}, r.map((c) => el("td", {}, String(c))))))));
-  const energy = Object.entries(p.energy).map(([chem, v]) => [chem === "lfp" ? "Lithium (exploratory)" : "Lead-acid", v.all.windows, v.all.units,
-    `${v.all.median_abs_error_pct.toFixed(1)}%`, `${v.all.p90_abs_error_pct.toFixed(1)}%`, `${v.all.mean_signed_error_pct.toFixed(1)}%`, v.left_out]);
-  const rule = p.time_travel.map((t) => t.rule.precision), other = p.time_travel.map((t) => t.baseline.precision);
-  const range = (v) => `${Math.round(Math.min(...v) * 100)} to ${Math.round(Math.max(...v) * 100)}%`;
-  put(view, kpis(
-    kpi(`${p.energy.lead_acid.all.median_abs_error_pct.toFixed(1)}%`, "Typical miss, lead-acid",
-      `Backup energy, ${p.energy.lead_acid.all.windows} run-outs from ${p.energy.lead_acid.all.units} units.`, "good"),
-    kpi(`${p.energy.lfp.all.median_abs_error_pct.toFixed(1)}%`, "Typical miss, lithium", "Weaker. Treat as a first look only.", "warn"),
-    kpi(range(rule), "Warnings that repeated", `Picking by battery wear: ${range(other)}.`, "good"),
-    kpi(`${(p.data.raw_rows / 1e6).toFixed(2)} million`, "Readings checked", `Lowest unit coverage ${p.data.lowest_unit_coverage_pct}%.`),
-    kpi(p.cases.investigated ? `${p.cases.confirmed} of ${p.cases.investigated}` : "0", "Faults confirmed by staff", p.cases.investigated ? "From the case log." : "Nothing checked on site yet.", "warn")),
-  el("section", { class: "panel" },
-    el("h1", {}, "What we checked, and where we are weak"),
-    el("h2", {}, "Energy model against recorded run-outs"),
-    table(["Battery", "Run-outs used", "Distinct units", "Median absolute % error", "9 in 10 within", "Average bias", "Left out"], energy),
-    el("p", { class: "small muted" }, "Battery share comes only from earlier readings of that unit; shutdown level only from other units. Run-outs from the same unit are not independent."),
-    el("h2", {}, "Cut-by-cut replay"),
-    el("p", {}, `Over ${e["replay.cuts"].toLocaleString("en-IN")} cuts it caught ${e["replay.recall_pct"]}% of real run-outs and was right ${e["replay.precision_pct"]}% of the time when it said "empty".`),
-    el("h2", {}, "A look back at the shutdown rule (exploratory)"),
-    table(["Standing at", "Flagged", "Had trouble again", "Same number by cycle count", "All units with trouble"],
-      p.time_travel.map((t) => [day(t.as_of), t.flagged, `${t.rule.right} of ${t.flagged} (${pct(t.rule.precision)})`,
-        `${t.baseline.right} of ${t.flagged} (${pct(t.baseline.precision)})`, `${t.had_trouble} of ${t.cohort}`])),
-    el("p", { class: "small muted" }, "Flagged: 3+ separate run-outs, or switch-offs, in the 90 days before. Trouble: a cut with output lost in the next 56 days. " +
-      "The same units recur, so rows are not independent. It does not predict a first failure."),
-    el("h2", {}, "Fast cell-gap rise (exploratory)"),
-    el("p", {}, `It appeared ${e["cell.lead_days"].join(", ")} days before ${e["cell.caught"]} of ${e["cell.changes"]} apparent battery changes. ` +
-      "Not a validated warning: the changes are not confirmed by records and the threshold was chosen after seeing them."),
-    el("h2", {}, "Pilot measures from the case log"),
-    el("p", {}, `${p.cases.alerts} screening alerts. ${p.cases.investigated} investigated, ${p.cases.confirmed} confirmed` +
-      (p.cases.investigated ? ` (${Math.round(100 * p.cases.confirmed / p.cases.investigated)}% of those with a visit scheduled or a diagnosis).` : ". No rate until some are investigated.") +
-      ` ${p.cases.disagreements} disagreements.`),
-    el("h2", {}, "Data handled"),
-    el("p", {}, `${p.data.raw_rows.toLocaleString("en-IN")} readings; ${p.data.exact_copies_removed.toLocaleString("en-IN")} exact copies, ${p.data.conflicting_rows_removed} conflicting rows and ${p.data.invalid_timestamp_rows} year-2000 rows left out. Lowest unit coverage ${p.data.lowest_unit_coverage_pct}%.`),
-    el("h2", {}, "Not verified"),
-    el("p", {}, "Tariff figures were checked by the reviewer, not re-opened by this build. Also unverified: subsidy eligibility, inverter charging and surge limits, whether a reserve setting exists, installation costs, Hindi and Kannada wording.")));
-}
-
 // ---------- routing ----------
-const PAGES = { call: callPage, where: wherePage, sell: sellPage, proof: proofPage };
+const PAGES = { call: callPage, where: wherePage, sell: sellPage };
 let turn = 0;
 async function route() {
   const mine = ++turn;
