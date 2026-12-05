@@ -1,0 +1,13 @@
+area,units,off_sample_share,valid_coverage_pct,cuts_per_month,cut_median_min,units_ran_flat,outage_load_w,home_ups,solar_hybrid,grid_tie,battery_age_years,units_with_alert,limited_sample,est_off_hours_month,segment,sell
+Peenya Industrial Area,6,0.0201,99.6,22.0766,30.0,4,336.25,4,2,0,2.56,3,False,14.6689,High sampled exposure,Test a right-sized pure-sine inverter + tubular battery offer
+Whitefield,7,0.0144,99.6,18.4327,25.0,5,317.5,3,3,1,1.695,4,False,10.4928,High sampled exposure,Test a right-sized pure-sine inverter + tubular battery offer
+Electronic City Phase 1,5,0.0096,99.6,13.2987,25.0,2,287.0,2,3,0,2.41,2,False,6.9952,High sampled exposure,Test a right-sized pure-sine inverter + tubular battery offer
+Kadugodi,4,0.006,99.6,6.7739,28.75,4,435.75,2,2,0,3.085,3,True,4.3473,Moderate sampled exposure,"Test a 1,000-1,100 VA inverter offer with a service plan"
+Kengeri,4,0.0047,99.6,5.101,30.0,3,280.5,2,2,0,2.96,2,True,3.4132,Moderate sampled exposure,"Test a 1,000-1,100 VA inverter offer with a service plan"
+Yelahanka,4,0.0043,99.6,5.2678,25.0,1,297.875,2,2,0,2.08,2,True,3.1378,Moderate sampled exposure,"Test a 1,000-1,100 VA inverter offer with a service plan"
+BTM Layout,4,0.003,99.6,7.5667,12.5,2,238.75,2,2,0,2.295,2,True,2.1654,Moderate sampled exposure,"Test a 1,000-1,100 VA inverter offer with a service plan"
+Marathahalli,3,0.0024,99.6,7.2758,15.0,3,324.0,1,2,0,1.92,3,True,1.7713,Low sampled exposure,Do not lead with big backup; test service and solar interest
+Koramangala,5,0.0021,99.6,6.1032,10.0,2,422.0,2,2,1,1.645,3,False,1.5202,Low sampled exposure,Do not lead with big backup; test service and solar interest
+Sarjapur Road,4,0.0016,99.6,5.77,10.0,1,217.125,2,2,0,0.92,0,True,1.154,Low sampled exposure,Do not lead with big backup; test service and solar interest
+Jayanagar,4,0.0011,99.6,4.5991,10.0,2,179.5,1,2,1,2.53,1,True,0.7983,Low sampled exposure,Do not lead with big backup; test service and solar interest
+Indiranagar,4,0.0003,99.6,1.5054,5.0,0,160.0,2,1,1,2.22,1,True,0.2161,Low sampled exposure,Do not lead with big backup; test service and solar interest
