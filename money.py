@@ -40,3 +40,12 @@ def export_rate(code, on=None):
         if code in e["tariff_codes"] and not current(e, on):
             return e["inr_per_kwh"]
     return None
+
+
+def inr(x):
+    """Indian digit grouping: 104000 -> 1,04,000."""
+    neg, s = x < 0, str(abs(int(round(x))))
+    head, tail = s[:-3], s[-3:]
+    while len(head) > 2:
+        tail, head = head[-2:] + "," + tail, head[:-2]
+    return ("-" if neg else "") + (head + "," + tail if head else tail)

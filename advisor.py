@@ -148,7 +148,7 @@ def option(home, cuts, name, kind, pay, wh, rated_w, checks, saving=0.0, battery
     if pay is None:
         checks.append(check("Budget", "unknown", "price not in the catalogue"))
     else:
-        checks.append(check("Budget", "pass" if pay <= home["budget"] else "fail", f"Rs {pay:,.0f} of Rs {home['budget']:,.0f}"))
+        checks.append(check("Budget", "pass" if pay <= home["budget"] else "fail", f"Rs {money.inr(pay)} of Rs {money.inr(home['budget'])}"))
 
     repl, life = 0.0, "-"
     if battery:
