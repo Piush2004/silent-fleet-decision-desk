@@ -1,6 +1,10 @@
-# The Silent Fleet: Suryavolt decision desk
+# Silent Fleet | Telemetry Decision Desk
 
-Who to contact, why, where to try a pilot, and what is sensible to advise. Historical data to 30 April 2026, not live.
+A Python/FastAPI hackathon prototype for prioritizing service follow-up from historical power-backup telemetry. It turns device readings into screening alerts, area-level pilot views and replay-based buying scenarios for a fictional operations team.
+
+**Evidence and scope:** Historical data through 30 April 2026; not live monitoring or confirmed equipment diagnoses. See [EVIDENCE.md](EVIDENCE.md) for figures, sources and formulas, and [ASSUMPTIONS.md](ASSUMPTIONS.md) for limitations.
+
+## Quick start
 
 ```powershell
 pip install pandas pyarrow fastapi uvicorn httpx pytest
